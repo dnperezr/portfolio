@@ -33,3 +33,14 @@
   window.addEventListener('resize', measureBars);
   window.addEventListener('load', measureBars);
 })();
+
+/* media protection (deterrents): no context menu / drag / PiP / download UI on images and videos */
+(function () {
+  function hardenVideo(v) { v.setAttribute('controlsList', 'nodownload noremoteplayback'); v.setAttribute('disablePictureInPicture', ''); v.setAttribute('disableRemotePlayback', ''); v.draggable = false; }
+  function sweep(root) { (root.querySelectorAll ? root.querySelectorAll('video') : []).forEach(hardenVideo); if (root.tagName === 'VIDEO') hardenVideo(root); }
+  sweep(document);
+  new MutationObserver(function (m) { m.forEach(function (r) { r.addedNodes.forEach(function (n) { if (n.nodeType === 1) sweep(n); }); }); }).observe(document.documentElement, { childList: true, subtree: true });
+  function overMedia(e) { var els = document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY) : [e.target]; return els.some(function (el) { return /^(IMG|VIDEO|CANVAS)$/.test(el.tagName) || (el.classList && (el.classList.contains('proj-img') || el.classList.contains('vc-img') || el.classList.contains('pg'))); }); }
+  document.addEventListener('contextmenu', function (e) { if (overMedia(e)) e.preventDefault(); });
+  document.addEventListener('dragstart', function (e) { var t = e.target; if (t && /^(IMG|VIDEO)$/.test(t.tagName)) e.preventDefault(); });
+})();
