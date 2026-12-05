@@ -152,6 +152,17 @@
   }
 
   /* ---------- scroll timeline ---------- */
+  /* hero video window: at rest it is 4:5 on mobile; boxAt() maps the intro progress to a box (rest = 0.44) */
+  function boxAt(p, vw, vh) {
+    var lw0 = Math.min(240, vw * 0.18), lh0 = lw0 / 1.53;
+    var W = lw0 + (vw - lw0) * p, H;
+    if (vw < 640) {
+      var Wr = vw * 0.68, Hr = Wr * 1.25;
+      W = p <= 0.44 ? lw0 + (Wr - lw0) * (p / 0.44) : Wr + (vw - Wr) * ((p - 0.44) / 0.56);
+      H = p <= 0.44 ? lh0 + (Hr - lh0) * (p / 0.44) : Hr + (vh - Hr) * ((p - 0.44) / 0.56);
+    } else H = lh0 + (vh - lh0) * p;
+    return { W: W, H: H };
+  }
   function applyT(t) {
     var mobile = window.innerWidth < 640;
     if (mobile && !reduced) {
@@ -203,7 +214,7 @@
     } else {
       var AR = 16 / 9, FRAC = 0.20;
       var Wf = vw * FRAC, Hf = Wf / AR;
-      var lw0 = Math.min(240, vw * 0.18), lh0 = lw0 / 1.53; var W0 = lw0 + (vw - lw0) * 0.44, H0 = lh0 + (vh - lh0) * 0.44; /* same size where the intro window rests */ var W = W0 + (Wf - W0) * e, H = H0 + (Hf - H0) * e; /* hero video never full-screen */
+      var lw0 = Math.min(240, vw * 0.18), lh0 = lw0 / 1.53; var b0 = boxAt(0.44, vw, vh), W0 = b0.W, H0 = b0.H; /* same size where the intro window rests */ var W = W0 + (Wf - W0) * e, H = H0 + (Hf - H0) * e; /* hero video never full-screen */
       var ix = ((vw - W) / 2) / vw * 100, iy = ((vh - H) / 2) / vh * 100;
       rHeroBg.style.clipPath = 'inset(' + iy + '% ' + ix + '% ' + iy + '% ' + ix + '%)';
       var s = Math.max(W / vw, H / vh);
@@ -291,6 +302,18 @@
     var m = document.createElement('span'), hs = getComputedStyle(rHeroTitle);
     m.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;text-transform:uppercase;font-size:100px;letter-spacing:-0.02em;font-kerning:normal;font-family:' + hs.fontFamily;
     m.textContent = 'NICOPEREZ'; document.body.appendChild(m); var w100 = m.getBoundingClientRect().width; document.body.removeChild(m);
+    if (vw < 640) {
+      /* mobile: NICO above the video, PEREZ below; each word straddles the video edge (half on it, half on the black) */
+      m = document.createElement('span');
+      m.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;text-transform:uppercase;font-size:100px;letter-spacing:-0.02em;font-kerning:normal;font-family:' + hs.fontFamily;
+      m.textContent = 'PEREZ'; document.body.appendChild(m); var wP = m.getBoundingClientRect().width; document.body.removeChild(m);
+      var vh = window.innerHeight, lw0 = Math.min(240, vw * 0.18), lh0 = lw0 / 1.53;
+      var H = boxAt(0.44, vw, vh).H, fsM = 1.25 * ((vw - 2 * padX) * 0.995) / (w100 / 100 + 0.22), sm = rHeroTitle.style;
+      sm.display = 'flex'; sm.flexDirection = 'column'; sm.justifyContent = 'space-between'; sm.alignItems = 'center'; sm.whiteSpace = 'nowrap'; sm.gap = '0';
+      var Wb = boxAt(0.44, vw, vh).W, over = Math.max(0, Math.min(fsM * 0.32, (vw - Wb) / 2 - 8)); sm.boxSizing = 'border-box'; sm.width = (Wb + 2 * over) + 'px'; sm.height = (H + 0.8 * fsM) + 'px'; sm.padding = '0';
+      sm.fontSize = fsM + 'px'; sm.lineHeight = '.8'; sm.top = '0'; sm.textAlign = 'center';
+      return;
+    }
     var GAP = 0.22, fs = ((vw - 2 * padX) * 0.995) / (w100 / 100 + GAP);
     var s = rHeroTitle.style;
     s.display = 'flex'; s.flexDirection = 'row'; s.justifyContent = 'center'; s.alignItems = 'center'; s.whiteSpace = 'nowrap'; s.gap = GAP + 'em';
@@ -322,10 +345,21 @@
     });
     chars.forEach(function (c) { var w = c.el.offsetWidth; c.w = w; c.el.style.width = w + 'px'; c.el.style.visibility = 'hidden'; });
     /* one line, centred, from the first character: the whole lockup then simply scales up to full width */
-    lk = [];
+    computeLk();
     spreadLines(0);
   }
   var lk = [];
+  /* mobile: while the name is typed the two lines sit close together, then spread to the video edges as the lockup grows */
+  function computeLk() {
+    lk = [];
+    if (window.innerWidth >= 640) return;
+    var fs = parseFloat(rHeroTitle.style.fontSize) || 0, W = rHeroTitle.offsetWidth, hh = rHeroTitle.offsetHeight;
+    var d = Math.max(0, (hh - 0.8 * fs) / 2 - 0.56 * fs);
+    Array.prototype.slice.call(rHeroTitle.children, 0, 2).forEach(function (el, i) {
+      var cx = el.offsetLeft + el.offsetWidth / 2;
+      lk[i] = { tx: W / 2 - cx, ty: i === 0 ? d : -d };
+    });
+  }
   function spreadLines(p) {
     Array.prototype.slice.call(rHeroTitle.children, 0, 2).forEach(function (el, i) {
       var k = lk[i]; if (!k) return;
@@ -348,7 +382,7 @@
     var ph = rHeroBg.firstElementChild;
     if (reduced) { rHeroBg.style.clipPath = 'inset(0 0 0 0)'; if (ph) ph.style.transform = 'none'; return; }
     var lw0 = Math.min(240, vw * 0.18), lh0 = lw0 / 1.53;
-    var W = lw0 + (vw - lw0) * 0.44, H = lh0 + (vh - lh0) * 0.44;
+    var bx = boxAt(0.44, vw, vh), W = bx.W, H = bx.H;
     var ix = ((vw - W) / 2) / vw * 100, iy = ((vh - H) / 2) / vh * 100;
     rHeroBg.style.clipPath = 'inset(' + iy + '% ' + ix + '% ' + iy + '% ' + ix + '%)';
     if (ph) ph.style.transform = 'scale(' + (Math.max(W / vw, H / vh) * push) + ')';
@@ -362,9 +396,8 @@
     var fullE = expoInOut(seg(e, T.WIN_FULL_S, T.WIN_FULL_D));
     var winProg = Math.max(openE * 0.44, fullE);
     var vw = window.innerWidth, vh = window.innerHeight;
-    var w0 = Math.min(240, vw * 0.18), h0 = w0 / 1.53;
-    var it0 = ((vh - h0) / 2) / vh * 100, il0 = ((vw - w0) / 2) / vw * 100;
-    var it = it0 * (1 - winProg), il = il0 * (1 - winProg);
+    var bw = boxAt(winProg, vw, vh);
+    var it = ((vh - bw.H) / 2) / vh * 100, il = ((vw - bw.W) / 2) / vw * 100;
     rStage.style.clipPath = 'inset(' + it + '% ' + il + '% ' + it + '% ' + il + '%)';
 
     var pushScale = 'scale(' + (1 + 0.18 * (1 - winProg)) + ')';
@@ -419,6 +452,7 @@
       carets.forEach(function (ca) { ca.style.display = 'none'; });
       carets = [];
       rHeroTitle.innerHTML = FINAL_LOCKUP_HTML;
+      rHeroTitle.style.transform = ''; computeLk();
     }
 
     spreadLines(expoOut(seg(e, T.GROW_S, T.GROW_D)));

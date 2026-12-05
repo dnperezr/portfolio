@@ -86,13 +86,13 @@ a:hover { color: var(--accent); }
 .vc-in{position:sticky;top:0;height:100vh;overflow:hidden;}
 .vc-list{position:absolute;inset:0;}
 .vi{position:absolute;left:50%;top:50%;white-space:nowrap;font-family:'Hero O','PP Neue Montreal','Helvetica Neue',Helvetica,Arial,sans-serif;text-transform:uppercase;font-size:clamp(18px,1.9vw,28px);letter-spacing:.02em;line-height:1;color:var(--text-secondary);cursor:pointer;will-change:transform,opacity;transition:color .35s ease;}
-.vi.on{color:#f2f1ee;}
+.vi.on{color:#FF2600;}
 .vc-meta{position:absolute;left:clamp(20px,4vw,56px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-secondary);}
 .vc-num{color:#f2f1ee;font-variant-numeric:tabular-nums;}
 .vc-img{position:absolute;right:8.3333%;top:50%;transform:translateY(-50%);width:clamp(150px,15vw,240px);aspect-ratio:4/5;background:#0a0a0a;}
 .vc-img i{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transition:opacity .6s ease;}.vc-img i.on{opacity:1;}
 .vc-hint{position:absolute;left:50%;bottom:clamp(20px,4vh,40px);transform:translateX(-50%);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--text-secondary);opacity:.6;}
-@media (max-width:700px){.vc-img{display:none}.vi{font-size:18px}.vc-meta{top:auto;bottom:clamp(20px,4vh,40px);transform:none}.vc-hint{display:none}}
+@media (max-width:700px){.vc-img{top:auto;bottom:clamp(20px,4vh,40px);right:clamp(20px,4vw,56px);transform:none;width:112px}.vi{font-size:18px}.vc-meta{top:auto;bottom:clamp(20px,4vh,40px);transform:none}.vc-hint{display:none}}
 
 /* media protection: no selection, drag or long-press save menu */
 img,video,canvas,.proj-img,.vc-img,.pg-sl{-webkit-user-drag:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
@@ -115,6 +115,9 @@ img,video,canvas,.proj-img,.vc-img,.pg-sl{-webkit-user-drag:none;user-select:non
  #reveal>div:first-child{overflow:hidden}
 }
 @media(hover:none){body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
+@media(max-width:639px){#heroTitle>span:nth-child(1){align-self:flex-start!important}#heroTitle>span:nth-child(2){align-self:flex-end!important}}
+/* mobile: stronger, finer grain (phones render the 128px tile at 2-3x, which softens it) */
+@media(max-width:700px){#grain{opacity:.12!important;background-size:64px 64px!important}}
 
 /* rotating role text */
 @font-face{font-family:'R Bodoni';font-style:italic;font-weight:400 700;font-display:swap;src:url('fonts/role-bodoni.woff2') format('woff2');}
