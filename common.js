@@ -44,3 +44,5 @@
   document.addEventListener('contextmenu', function (e) { if (overMedia(e)) e.preventDefault(); });
   document.addEventListener('dragstart', function (e) { var t = e.target; if (t && /^(IMG|VIDEO)$/.test(t.tagName)) e.preventDefault(); });
 })();
+/* filter tabs are placeholders for now */
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.ft');if(t)e.preventDefault();});

@@ -17,3 +17,7 @@
   Cross-Origin-Resource-Policy: same-origin
 /tao/*
   Cross-Origin-Resource-Policy: same-origin
+/coffee/*
+  Cross-Origin-Resource-Policy: same-origin
+/elevator/*
+  Cross-Origin-Resource-Policy: same-origin

@@ -1,12 +1,18 @@
 /* Contact page: cursor-following image trail + Bogotá clock */
 (function () {
   var zones = [
-    { img: 'img/blacksea.webp', caption: '[ CREATIVE DIRECTION ]' },
-    { img: 'img/collective.webp', caption: '[ ART DIRECTION ]' },
-    { img: 'img/neon.webp', caption: '[ FILM & DOCUMENTARY ]' },
-    { img: 'img/portrait.webp', caption: '[ HIGH-IMPACT CONTENT ]' },
-    { img: 'img/closeup.webp', caption: '[ AI VIDEO PRODUCTION ]' },
-    { img: 'img/azure.webp', caption: '[ AI-NATIVE ]' }
+    { img: 'img/c01.webp', caption: '[ YEAR OF THE GOAT ]' },
+    { img: 'img/c02.webp', caption: '[ COFFEE STAMP ]' },
+    { img: 'img/c03.webp', caption: '[ THE ELEVATOR ]' },
+    { img: 'img/c04.webp', caption: '[ CAVER ROAD ]' },
+    { img: 'img/c05.webp', caption: '[ STRAND BY ME ]' },
+    { img: 'img/c06.webp', caption: '[ URBAN MOVEMENT ]' },
+    { img: 'img/c07.webp', caption: '[ BRETAÑA EFFECT ]' },
+    { img: 'img/c08.webp', caption: '[ YEAR OF THE GOAT ]' },
+    { img: 'img/c09.webp', caption: '[ SOFT SIGNALS ]' },
+    { img: 'img/c10.webp', caption: '[ COFFEE STAMP ]' },
+    { img: 'img/c11.webp', caption: '[ NEW WORLDS ]' },
+    { img: 'img/c12.webp', caption: '[ THE ELEVATOR ]' }
   ];
   var stage = document.getElementById('stage');
   var hLine = document.getElementById('hLine');
