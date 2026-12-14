@@ -131,9 +131,15 @@ img,video,canvas,.proj-img,.vc-img,.pg-sl{-webkit-user-drag:none;user-select:non
 @media(hover:none){body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
 #heroTitle>span:nth-child(1){align-self:flex-start!important}#heroTitle>span:nth-child(2){align-self:flex-end!important}
 /* mobile: stronger, finer grain (phones render the 128px tile at 2-3x, which softens it) */
+/* phones & tablets: grain = viewport + margin (not 3x the screen) as a plain alpha overlay instead of mix-blend (same look, far lighter to composite over video) */@media (max-width:700px),(hover:none) and (pointer:coarse){#grain{top:-120px!important;left:-120px!important;width:calc(100% + 240px)!important;height:calc(100% + 240px)!important;mix-blend-mode:normal!important;background-image:url('img/grain-w.png')!important;animation-name:grainShiftPx!important}}@keyframes grainShiftPx{0%{transform:translate(0px,0px)}10%{transform:translate(-23px,-76px)}20%{transform:translate(-47px,51px)}30%{transform:translate(23px,-101px)}40%{transform:translate(-12px,76px)}50%{transform:translate(-35px,25px)}60%{transform:translate(35px,-51px)}70%{transform:translate(12px,101px)}80%{transform:translate(-47px,-25px)}90%{transform:translate(23px,51px)}100%{transform:translate(0px,0px)}}
+video::-webkit-media-controls,video::-webkit-media-controls-start-playback-button,video::-webkit-media-controls-overlay-play-button,video::-webkit-media-controls-panel,video::-webkit-media-controls-enclosure{display:none!important;-webkit-appearance:none!important;opacity:0!important;pointer-events:none!important}
 @media(max-width:700px){#grain{opacity:.12!important;background-size:64px 64px!important}}
 .hf{position:absolute;inset:0;pointer-events:none;--hp:clamp(20px,4vw,56px);font-family:'Hero O','PP Neue Montreal','Helvetica Neue',Helvetica,Arial,sans-serif;color:#f2f1ee}
 .hf{opacity:0}
+/* phones with collapsing toolbars: the hero's bottom row must clear the toolbar on first load (lvh − svh = toolbar height; 0 on desktop) */
+:root{--bar:0px}@supports (height:100svh){:root{--bar:calc(100lvh - 100svh)}}
+.hf{bottom:var(--bar)}.hf-bb{bottom:var(--bar)!important}
+
 .hf>.hf-r{transform:scaleX(0);transform-origin:left}
 .hf-r{position:absolute;left:var(--hp);right:var(--hp);height:1px;background:rgba(242,241,238,.24)}
 .hf-rt{top:clamp(66px,9.5vh,86px)}.hf-rb{bottom:clamp(56px,8vh,70px)}

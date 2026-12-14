@@ -11,6 +11,9 @@
   var rEyeNext = $('eyeNext'), rTitleNext = $('titleNext'), rCtaNext = $('ctaNext');
 
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* the pinned stage is 100vh (static). window.innerHeight changes every time a phone's toolbar shows/hides mid-scroll, which used to shift the
+     scroll maths by a whole project. All scroll + layout maths now uses the stage height instead (equal to innerHeight on desktop). */
+  function stageH() { return (rStage && rStage.offsetHeight) || window.innerHeight; }
   var heroVideo = $('heroVideo');
   if (reduced && heroVideo) { heroVideo.removeAttribute('autoplay'); heroVideo.pause(); }
 
@@ -18,12 +21,12 @@
   /* portrait phones: lighter 9:16 crop of the hero (same framing as the cover crop); swaps back when the screen is no longer a portrait phone */
   function heroFit() {
     var hs = heroVideo && heroVideo.querySelector('source'); if (!hs) return;
-    var want = (window.innerWidth < 640 && window.innerWidth / window.innerHeight <= 0.62) ? 'hero-m.mp4' : 'hero.mp4';
+    var want = (window.innerWidth < 640 && window.innerWidth / window.innerHeight <= 0.8) ? 'hero-m.mp4' : 'hero.mp4';
     var was = hs.getAttribute('src'), now = was.replace(/hero(-m)?\.mp4$/, want);
     if (now !== was) { hs.setAttribute('src', now); heroVideo.load(); }
   }
   heroFit();
-  if (window.matchMedia) { var mqHero = window.matchMedia('(max-width: 639px) and (max-aspect-ratio: 31/50)'); if (mqHero.addEventListener) mqHero.addEventListener('change', heroFit); else if (mqHero.addListener) mqHero.addListener(heroFit); }
+  if (window.matchMedia) { var mqHero = window.matchMedia('(max-width: 639px) and (max-aspect-ratio: 4/5)'); if (mqHero.addEventListener) mqHero.addEventListener('change', heroFit); else if (mqHero.addListener) mqHero.addListener(heroFit); }
   var heroCovered = false; /* once the first card covers the hero, stop decoding it */
   if (heroVideo && !reduced) {
     heroVideo.loop = true;
@@ -83,7 +86,8 @@
     if (!v || v.getAttribute('data-clip') === name) return;
     v.setAttribute('data-clip', name);
     var small = lite();
-    if (small && /r$/.test(name)) { if (v.getAttribute('src')) { v.pause(); v.removeAttribute('src'); v.removeAttribute('poster'); v.load(); } return; }
+    if (small && /r$/.test(name)) { if (v.getAttribute('src')) { v.pause(); v.removeAttribute('src'); v.removeAttribute('poster'); v.load(); } v.style.display = 'none'; return; }
+    v.style.display = '';
     v.poster = 'img/' + name + '.webp';
     v.src = (small ? 'video/m/' : 'video/') + name + '.mp4';
     v.muted = true; v.loop = true;
@@ -92,6 +96,8 @@
     var sync = function () { if (isFinite(v.duration) && v.duration > 0) { try { v.currentTime = ((performance.now() - CLOCK0) / 1000) % v.duration; } catch (e) {} } };
     v.addEventListener('loadedmetadata', sync, { once: true });
     var p = v.play(); if (p && p.catch) p.catch(function () {});
+    /* phones: once the first frames are decoded, rest while the reveal is still below the fold (resumes by itself when it rises) */
+    if (small) v.addEventListener('playing', function () { if (lite() && !revealShown) v.pause(); }, { once: true });
   }
 
   function fill(eye, title, cta, imgL, imgR, s) {
@@ -127,6 +133,14 @@
     fill(rEyeCur, rTitleCur, rCtaCur, rILT, rIRT, c);
     fill(rEyeNext, rTitleNext, rCtaNext, rILB, rIRB, n);
     cur = i;
+    /* phones: pull the clips two and three projects ahead into the HTTP cache, so a card never enters showing only its still */
+    if (lite() && !reduced) setTimeout(function () { for (var k = i + 2; k <= i + 3 && k < N; k++) warmClip(slides[k]); }, 400);
+  }
+  var warmed = {};
+  function warmClip(s) {
+    if (!s || !s.clips || !window.fetch) return;
+    var u = 'video/m/' + s.clips[0] + '.mp4'; if (warmed[u]) return; warmed[u] = 1;
+    try { fetch(u, { cache: 'force-cache' }).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); } catch (e) {}
   }
 
   /* crossing the phone breakpoint (rotation): reload the clips that fit the new size */
@@ -243,9 +257,22 @@
     rNext.style.opacity = '1'; rNext.style.transform = 'none'; rNext.style.clipPath = 'inset(' + q + '% 0 0 0)';
   }
 
+  /* autoplay hardening: iOS Low Power Mode / in-app webviews / 'invisible autoplay' rules can refuse play(). Retry on every cue we get (visibility, readiness, any tap), never show a Play button */
+  var revealShown = false;
+  function wantPlay(v) {
+    if (!v || reduced || v.style.display === 'none') return false;
+    if (v === heroVideo) return !heroCovered;
+    if (!v.getAttribute('src')) return false;
+    return lite() ? revealShown : true;
+  }
+  function nudge() {
+    if (document.hidden || document.querySelector('.pg')) return;
+    [heroVideo, rILT, rILB, rIRT, rIRB].forEach(function (v) { if (v && v.paused && wantPlay(v)) { v.muted = true; var q = v.play(); if (q && q.catch) q.catch(function () {}); } });
+  }
+  function clipsSync() { if (revealShown) nudge(); else if (lite()) [rILT, rILB, rIRT, rIRB].forEach(function (v) { if (v && !v.paused) v.pause(); }); }
   function updateAll() {
     if (loading) return;
-    var vw = window.innerWidth, vh = window.innerHeight;
+    var vw = window.innerWidth, vh = stageH();
     var top = rPin.getBoundingClientRect().top + window.scrollY;
     var N = slides.length;
     var TRAVEL_HERO = 2.0, TRAVEL_SLIDE = 1.0;
@@ -256,6 +283,7 @@
     var aFrac = TRAVEL_HERO / totalTravel;
     var a = Math.max(0, Math.min(1, g / aFrac));
     var e = a * a * (3 - 2 * a);
+    var shownNow = e > 0.001; if (shownNow !== revealShown) { revealShown = shownNow; clipsSync(); }
     if (heroVideo && !reduced) {
       var cov = e >= 0.999;
       if (cov !== heroCovered) { heroCovered = cov; if (cov) heroVideo.pause(); else { var qh = heroVideo.play(); if (qh && qh.catch) qh.catch(function () {}); } }
@@ -293,7 +321,7 @@
 
   /* magnet + one-project-per-gesture */
   var snapT = null, snapRaf = null, snapping = false, k0 = 0, wLock = false, wLast = 0, wPrev = 0;
-  function zone() { var vh = window.innerHeight, top = rPin.getBoundingClientRect().top + window.scrollY; return { vh: vh, a: top + 2 * vh, b: top + (2 + slides.length - 1) * vh }; }
+  function zone() { var vh = stageH(), top = rPin.getBoundingClientRect().top + window.scrollY; return { vh: vh, a: top + 2 * vh, b: top + (2 + slides.length - 1) * vh }; }
   function snapCancel() { if (snapRaf) { cancelAnimationFrame(snapRaf); snapRaf = null; } snapping = false; }
   function glide(to, D) {
     snapCancel(); var y = window.scrollY, t0 = performance.now(); snapping = true;
@@ -316,7 +344,7 @@
   ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (ev) { window.addEventListener(ev, function () { snapCancel(); }, { passive: true }); });
   var raf = null;
   function onScroll() {
-    if (!snapping) { if (snapT === null) k0 = Math.round((window.scrollY - zone().a) / window.innerHeight); clearTimeout(snapT); snapT = setTimeout(snapRun, 140); }
+    if (!snapping) { if (snapT === null) k0 = Math.round((window.scrollY - zone().a) / stageH()); clearTimeout(snapT); snapT = setTimeout(snapRun, 140); }
     if (raf) return;
     raf = requestAnimationFrame(function () { raf = null; updateAll(); });
   }
@@ -363,7 +391,7 @@
     m.textContent = 'NICOPEREZ'; document.body.appendChild(m); var w100 = m.getBoundingClientRect().width; document.body.removeChild(m);
     {
       /* the giant orange name sits BEHIND the video window, on every screen: NICO peeks out above it (left), PEREZ below it (right) */
-      var vh = window.innerHeight, bt = rBgInner, small = vw < 640;
+      var vh = stageH(), bt = rBgInner, small = vw < 640;
       if (bt) {
         var mcss = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;text-transform:uppercase;font-size:100px;letter-spacing:-0.02em;font-kerning:normal;font-family:' + hs.fontFamily;
         var meas = function (txt) { var e = document.createElement('span'); e.style.cssText = mcss; e.textContent = txt; document.body.appendChild(e); var w = e.getBoundingClientRect().width; document.body.removeChild(e); return w; };
@@ -451,7 +479,7 @@
 
   /* hero box at rest (e = 0); used by the loader so the video never jumps when the intro ends */
   function applyHeroBox(push) {
-    var vw = window.innerWidth, vh = window.innerHeight;
+    var vw = window.innerWidth, vh = stageH();
     rHeroBg.style.transform = 'none';
     var ph = rHeroBg.firstElementChild;
     if (reduced) { rHeroBg.style.clipPath = 'inset(0 0 0 0)'; if (ph) ph.style.transform = 'none'; return; }
@@ -467,7 +495,7 @@
   function bkDims(vw) { var w0 = Math.min(vw * 0.78, vw < 640 ? 300 : 440); return { m: Math.max(10, Math.min(18, vw * 0.011)), w0: w0, h0: w0 * 0.58 }; }
   /* the window opens in two beats: first from a slit to the framed size, then it grows to its resting box */
   function winProg(e) {
-    var T = TL, vw = window.innerWidth, vh = window.innerHeight, bx = boxAt(0.44, vw, vh), d = bkDims(vw);
+    var T = TL, vw = window.innerWidth, vh = stageH(), bx = boxAt(0.44, vw, vh), d = bkDims(vw);
     var wA = Math.min(1, (d.w0 - 2 * d.m) / bx.W), hA = Math.min(1, (d.h0 - 2 * d.m) / bx.H);
     var a = seg(e, T.WIN_S, T.WIN_A), ah = seg(e, T.WIN_S + 70, T.WIN_A - 70), b = seg(e, T.WIN_S + T.WIN_A, T.WIN_D - T.WIN_A);
     var oc = function (t) { return 1 - Math.pow(1 - t, 3); }, io = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
@@ -475,7 +503,7 @@
   }
   function setBrackets(e, wh) {
     if (!rBkt) return;
-    var vw = window.innerWidth, vh = window.innerHeight, bx = boxAt(0.44, vw, vh), T = TL, d = bkDims(vw);
+    var vw = window.innerWidth, vh = stageH(), bx = boxAt(0.44, vw, vh), T = TL, d = bkDims(vw);
     var bw = Math.max(d.w0, bx.W * wh.w + 2 * d.m), bh = Math.max(d.h0, bx.H * wh.h + 2 * d.m);
     var inn = seg(e, T.BK_IN, 460), out = seg(e, T.BK_OUT, T.BK_OUTD);
     rBkt.style.opacity = String(Math.min(1, inn * 1.5) * (1 - smooth(out)));
@@ -486,7 +514,7 @@
 
   /* video window: wp / hp = share of its resting width / height that is open, push = zoom of the picture inside it */
   function setWindow(wp, hp, push) {
-    var vw = window.innerWidth, vh = window.innerHeight, bx = boxAt(0.44, vw, vh), W = bx.W, H = bx.H;
+    var vw = window.innerWidth, vh = stageH(), bx = boxAt(0.44, vw, vh), W = bx.W, H = bx.H;
     var Wc = W * wp, Hc = H * hp, sc = Math.max(W / vw, H / vh) * push, ph = rHeroBg.firstElementChild;
     var ix = ((vw - Wc) / 2) / vw * 100, iy = ((vh - Hc) / 2) / vh * 100;
     rHeroBg.style.transform = 'none';
@@ -617,7 +645,21 @@
   applyT(0);
   /* title blur removed: letters turn orange on hover instead (.hl) */
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', function () { layoutTitle(); updateAll(); });
+  /* any tap/key is a user gesture: play every clip once so the browser unlocks it (rests again straight away if it is not needed yet) */
+  function prime() {
+    if (document.querySelector('.pg')) return;
+    [heroVideo, rILT, rILB, rIRT, rIRB].forEach(function (v) {
+      if (!v || reduced || !v.paused || v.style.display === 'none' || !(v === heroVideo || v.getAttribute('src'))) return;
+      v.muted = true; var q = v.play();
+      if (q && q.then) q.then(function () { if (!wantPlay(v)) v.pause(); }, function () {});
+    });
+  }
+  ['touchstart', 'touchend', 'pointerup', 'click', 'keydown'].forEach(function (ev) { window.addEventListener(ev, prime, { passive: true, capture: true }); });
+  document.addEventListener('visibilitychange', nudge); window.addEventListener('pageshow', nudge); window.addEventListener('focus', nudge);
+  [heroVideo, rILT, rILB, rIRT, rIRB].forEach(function (v) { if (v) ['loadeddata', 'canplay'].forEach(function (ev) { v.addEventListener(ev, nudge); }); });
+  setInterval(nudge, 900);
+  var lastRW = window.innerWidth, lastRH = stageH();
+  window.addEventListener('resize', function () { var w = window.innerWidth, h = stageH(); if (w === lastRW && h === lastRH) return; /* phone toolbar showing/hiding: nothing to re-layout */ lastRW = w; lastRH = h; layoutTitle(); updateAll(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { layoutTitle(); });
   updateAll();
 
